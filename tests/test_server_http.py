@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import httpx
+import pytest
 from azure.core.credentials import AccessToken
 
+from entra_signin_mcp import server as server_module
 from entra_signin_mcp.config import Settings
 from entra_signin_mcp.graph_client import GraphClient
 from entra_signin_mcp.server import create_app
@@ -97,3 +99,44 @@ async def test_streamable_http_tools_and_prompts_list() -> None:
             }
 
     await graph.aclose()
+
+
+def test_main_defaults_to_stdio_transport(monkeypatch: pytest.MonkeyPatch) -> None:
+    called: dict[str, object] = {}
+
+    class DummyMCP:
+        def run(self, *, transport: str = "stdio") -> None:
+            called["mcp_transport"] = transport
+
+    monkeypatch.delenv("MCP_TRANSPORT", raising=False)
+    monkeypatch.setattr(server_module, "create_mcp_server", lambda _settings: DummyMCP())
+    monkeypatch.setattr(
+        server_module.uvicorn,
+        "run",
+        lambda *_args, **_kwargs: called.setdefault("uvicorn_called", True),
+    )
+
+    server_module.main([])
+
+    assert called == {"mcp_transport": "stdio"}
+
+
+def test_main_http_transport_flag_starts_uvicorn(monkeypatch: pytest.MonkeyPatch) -> None:
+    called: dict[str, object] = {}
+
+    monkeypatch.setattr(server_module, "create_app", lambda _settings: "dummy-app")
+
+    def fake_uvicorn_run(app: object, *, host: str, port: int, log_level: str) -> None:
+        called["app"] = app
+        called["host"] = host
+        called["port"] = port
+        called["log_level"] = log_level
+
+    monkeypatch.setattr(server_module.uvicorn, "run", fake_uvicorn_run)
+
+    server_module.main(["--transport", "http"])
+
+    assert called["app"] == "dummy-app"
+    assert called["host"] == "127.0.0.1"
+    assert called["port"] == 8765
+    assert called["log_level"] == "info"

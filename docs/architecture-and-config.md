@@ -9,9 +9,8 @@
 ```mermaid
 flowchart LR
     Client["MCP クライアント（Codex / Antigravity 等）"]
-    subgraph LocalServer["entra-signin-mcp（localhost:8765）"]
-        ASGI["Starlette ASGI App"]
-        Sec["TransportSecurity + BearerAuth"]
+    subgraph LocalServer["entra-signin-mcp（stdio / localhost:8765）"]
+        Transport["stdio または Starlette ASGI App（TransportSecurity + BearerAuth）"]
         MCP["MCPServer（8 Tools / 2 Prompts）"]
         Fmt["formatters / models"]
         GC["GraphClient（azure-identity + httpx）"]
@@ -20,8 +19,8 @@ flowchart LR
     Graph["Microsoft Graph API（v1.0 / beta）"]
     IPInfo["ipinfo.io（パブリック IP のみ・任意）"]
 
-    Client -->|"Streamable HTTP（JSON / Stateless）"| ASGI
-    ASGI --> Sec --> MCP
+    Client -->|"stdio（デフォルト）または Streamable HTTP"| Transport
+    Transport --> MCP
     MCP --> Fmt
     MCP --> GC -->|"HTTPS + OAuth2 App-Only"| Graph
     MCP --> IP -->|"HTTPS（設定有効かつ Global IP のみ）"| IPInfo
@@ -58,14 +57,15 @@ flowchart LR
 
 \* `AZURE_CLIENT_SECRET` または `AZURE_CLIENT_CERTIFICATE_PATH` のいずれかが必須です。両方設定されている場合は **`AZURE_CLIENT_CERTIFICATE_PATH`（証明書認証）が優先** されます。
 
-### ローカル Streamable HTTP サーバ設定
+### MCP トランスポート & ローカル Streamable HTTP サーバ設定
 
 | 環境変数 | 型 | 必須 | デフォルト | 制約・説明 |
 | :--- | :--- | :---: | :--- | :--- |
-| `MCP_HOST` | `string` | 任意 | `127.0.0.1` | バインドするネットワークインターフェース。`127.0.0.1` / `localhost` / `::1` 以外を指定すると起動時に警告ログを出力 |
-| `MCP_PORT` | `integer` | 任意 | `8765` | 待受 TCP ポート（`1`〜`65535`） |
-| `MCP_STREAMABLE_HTTP_PATH` | `string` | 任意 | `/mcp` | MCP エンドポイントパス（先頭に `/` がない場合は自動付与） |
-| `MCP_API_KEY` | `string` | 任意 | `""` | 設定した場合、全リクエストに `Authorization: Bearer <MCP_API_KEY>` を必須化 |
+| `MCP_TRANSPORT` | `"stdio" \| "http"` | 任意 | `stdio` | トランスポート方式。CLI 引数 `--transport` が指定された場合は CLI 引数が優先 |
+| `MCP_HOST` | `string` | 任意 | `127.0.0.1` | （HTTP モード時）バインドするネットワークインターフェース。`127.0.0.1` / `localhost` / `::1` 以外を指定すると起動時に警告ログを出力 |
+| `MCP_PORT` | `integer` | 任意 | `8765` | （HTTP モード時）待受 TCP ポート（`1`〜`65535`） |
+| `MCP_STREAMABLE_HTTP_PATH` | `string` | 任意 | `/mcp` | （HTTP モード時）MCP エンドポイントパス（先頭に `/` がない場合は自動付与） |
+| `MCP_API_KEY` | `string` | 任意 | `""` | （HTTP モード時）設定した場合、全リクエストに `Authorization: Bearer <MCP_API_KEY>` を必須化 |
 
 ### Microsoft Graph API チューニング
 

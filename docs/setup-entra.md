@@ -117,10 +117,11 @@ AZURE_CLIENT_CERTIFICATE_PATH=
 
 ## 5. 疎通確認とよくある認証エラー
 
-`.env` を設定したらサーバを起動し、MCP クライアントから `entra_search_sign_ins` 等を呼び出して疎通確認します。
+`.env` を設定したら、`stdio` モード（MCP クライアントからの自動起動）または Streamable HTTP モードで起動し、`entra_search_sign_ins` 等を呼び出して疎通確認します。
 
 ```bash
-uv run entra-signin-mcp
+# ローカルで HTTP サーバとして起動確認する場合
+uv run entra-signin-mcp --transport http
 ```
 
 起動ログ例:

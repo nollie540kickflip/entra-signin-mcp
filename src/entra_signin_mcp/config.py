@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -28,7 +30,11 @@ class Settings(BaseSettings):
         description="Optional password for encrypted certificate",
     )
 
-    # Local Streamable HTTP server settings
+    # MCP transport & local Streamable HTTP server settings
+    mcp_transport: Literal["stdio", "http"] = Field(
+        default="stdio",
+        description="Transport mode: 'stdio' (client-managed) or 'http' (local Streamable HTTP)",
+    )
     mcp_host: str = Field(default="127.0.0.1", description="Host interface to bind")
     mcp_port: int = Field(default=8765, ge=1, le=65535, description="TCP port to bind")
     mcp_streamable_http_path: str = Field(

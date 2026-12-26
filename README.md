@@ -1,11 +1,14 @@
 # entra-signin-mcp
 
-Microsoft 365 / Entra ID の不正なサインインを調査するための **ローカル常駐（`localhost`）Streamable HTTP MCP サーバ** です。  
-完全 **Read-Only**・単一テナント・アプリ認証（Client Credentials）・Entra ID P2 前提で設計しています。
+Microsoft 365 / Entra ID の不正なサインインを調査するための **MCP サーバ** です。  
+完全 **Read-Only**・単一テナント・アプリ認証（Client Credentials）・Entra ID P2 前提で設計しています。  
+デフォルトは **クライアント自動起動の `stdio` モード**（ポート非公開・手動起動不要）で、必要に応じてローカル常駐の **Streamable HTTP モード** でも起動できます。
 
 ## 主な特徴
 
-- **Streamable HTTP (`mcp` Python SDK / `MCPServer`)**: `http://127.0.0.1:8765/mcp` で待ち受け（Stateless JSON モード）
+- **2 つのトランスポートに対応（`stdio` デフォルト / Streamable HTTP）**:
+  - `stdio`: MCP クライアントが子プロセスとして自動起動（`uvx` 経由で GitHub から直接実行可能）
+  - Streamable HTTP: `--transport http` で `http://127.0.0.1:8765/mcp` 待ち受け（Stateless JSON モード）
 - **完全 Read-Only**: 破壊的操作やメール本文閲覧権限（`Mail.Read`）を一切要求しません
 - **Entra ID P2 フル活用**: サインインログ（対話的・非対話的）、ベースライン集計、IP 横断相関、Identity Protection リスク検出・リスクユーザー、MFA/ロール構成、ディレクトリ監査、OAuth 同意確認まで一通りカバー
 - **セキュリティ配慮**:
@@ -36,6 +39,12 @@ Microsoft 365 / Entra ID の不正なサインインを調査するための **�
 
 ### インストール & 起動
 
+#### 方法 A: クライアントから `stdio` で自動起動（推奨・手動起動不要）
+
+ローカルにリポジトリを常駐起動しておく必要はありません。下記の「MCP クライアントからの接続設定例」を設定するだけで、Codex や Antigravity が自動で起動します。
+
+#### 方法 B: ローカルで Streamable HTTP サーバとして手動起動
+
 ```bash
 # 1. 依存関係インストール
 uv sync --dev
@@ -44,8 +53,8 @@ uv sync --dev
 cp .env.example .env
 # .env を編集して AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET（または証明書パス）等を設定
 
-# 3. サーバ起動（デフォルト: http://127.0.0.1:8765/mcp）
-uv run entra-signin-mcp
+# 3. Streamable HTTP サーバ起動（デフォルト: http://127.0.0.1:8765/mcp）
+uv run entra-signin-mcp --transport http
 ```
 
 ---
@@ -76,8 +85,49 @@ uv run entra-signin-mcp
 
 ## MCP クライアントからの接続設定例
 
-### Codex (`~/.codex/config.toml`)
+### `stdio` モード（推奨・手動起動不要）
 
+#### GitHub リポジトリから `uvx` で直接実行する場合（ローカル clone 不要）
+
+**Codex (`~/.codex/config.toml`)**:
+```toml
+[mcp_servers.entra_signin]
+command = "uvx"
+args = ["--from", "git+https://github.com/<owner>/entra-signin-mcp", "entra-signin-mcp"]
+
+[mcp_servers.entra_signin.env]
+AZURE_TENANT_ID = "<テナントID>"
+AZURE_CLIENT_ID = "<クライアントID>"
+AZURE_CLIENT_CERTIFICATE_PATH = "/path/to/cert.pem"
+# または AZURE_CLIENT_SECRET = "<シークレット>"
+```
+
+**Antigravity (`mcp_config.json`)**:
+```json
+{
+  "mcpServers": {
+    "entra_signin": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/<owner>/entra-signin-mcp",
+        "entra-signin-mcp"
+      ],
+      "env": {
+        "AZURE_TENANT_ID": "<テナントID>",
+        "AZURE_CLIENT_ID": "<クライアントID>",
+        "AZURE_CLIENT_CERTIFICATE_PATH": "/path/to/cert.pem"
+      }
+    }
+  }
+}
+```
+
+> ローカルにクローン済みのリポジトリ（`.env` を配置済み）から自動起動したい場合は、`command = "uv"`、`args = ["run", "--directory", "/path/to/entra-signin-mcp", "entra-signin-mcp"]` を指定すると `.env` がそのまま読み込まれます。
+
+### Streamable HTTP モード（`--transport http` で常駐させる場合）
+
+**Codex (`~/.codex/config.toml`)**:
 ```toml
 [mcp_servers.entra_signin]
 url = "http://127.0.0.1:8765/mcp"
@@ -85,8 +135,7 @@ url = "http://127.0.0.1:8765/mcp"
 # bearer_token_env_var = "ENTRA_MCP_API_KEY"
 ```
 
-### Antigravity (`mcp_config.json`)
-
+**Antigravity (`mcp_config.json`)**:
 ```json
 {
   "mcpServers": {

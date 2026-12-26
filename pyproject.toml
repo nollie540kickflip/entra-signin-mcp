@@ -1,7 +1,7 @@
 [project]
 name = "entra-signin-mcp"
 version = "0.1.0"
-description = "Local Streamable HTTP MCP server for investigating suspicious Microsoft Entra ID sign-ins (read-only)"
+description = "Read-only MCP server (stdio / Streamable HTTP) for investigating suspicious Microsoft Entra ID sign-ins"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

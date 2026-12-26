@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import argparse
 import hmac
 import logging
+import sys
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -576,13 +578,37 @@ def create_app(
     return app
 
 
-def main() -> None:
-    """CLI entrypoint to run the local Streamable HTTP MCP server."""
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="entra-signin-mcp",
+        description="Read-only MCP server for investigating Microsoft Entra ID sign-ins.",
+    )
+    parser.add_argument(
+        "--transport",
+        choices=("stdio", "http"),
+        default=None,
+        help="Transport protocol to use (overrides MCP_TRANSPORT; default: stdio).",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    """CLI entrypoint to run the MCP server over stdio (default) or Streamable HTTP."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        stream=sys.stderr,
     )
+    args = _parse_args(argv)
     settings = Settings()
+    transport = args.transport or settings.mcp_transport
+
+    if transport == "stdio":
+        mcp = create_mcp_server(settings)
+        logger.info("Starting entra-signin-mcp (stdio)")
+        mcp.run(transport="stdio")
+        return
+
     if settings.mcp_host not in ("127.0.0.1", "localhost", "::1"):
         logger.warning(
             "Binding to non-loopback host '%s'. Ensure strong authentication and TLS.",
